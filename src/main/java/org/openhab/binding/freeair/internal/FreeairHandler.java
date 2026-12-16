@@ -15,7 +15,6 @@ package org.openhab.binding.freeair.internal;
 import static org.openhab.binding.freeair.internal.FreeairBindingConstants.*;
 
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -40,6 +39,7 @@ import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.binding.BaseThingHandler;
 import org.openhab.core.types.Command;
 import org.openhab.core.types.RefreshType;
+import org.openhab.core.types.UnDefType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -51,6 +51,9 @@ import org.slf4j.LoggerFactory;
  */
 @NonNullByDefault
 public class FreeairHandler extends BaseThingHandler {
+
+    // Format from API: "YYYY-MM-DD HH:MM:SS"
+    private static final DateTimeFormatter CLOUD_TIMESTAMP_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final Logger logger = LoggerFactory.getLogger(FreeairHandler.class);
 
@@ -191,10 +194,15 @@ public class FreeairHandler extends BaseThingHandler {
             logger.warn("Failed to poll device: {}", e.getMessage());
             updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, e.getMessage());
             return false;
+        } catch (RuntimeException e) {
+            // An exception that leaves this method would silently end the periodic polling
+            logger.warn("Unexpected error while polling the device", e);
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR, "Unexpected error: " + e);
+            return false;
         }
     }
 
-    private void updateChannels(FreeairDeviceData data) {
+    void updateChannels(FreeairDeviceData data) {
         // Temperature channels
         updateState(CHANNEL_TEMP_OUTDOOR, new QuantityType<>(data.getTempOutdoor(), SIUnits.CELSIUS));
         updateState(CHANNEL_TEMP_SUPPLY, new QuantityType<>(data.getTempSupply(), SIUnits.CELSIUS));
@@ -227,19 +235,10 @@ public class FreeairHandler extends BaseThingHandler {
         updateState(CHANNEL_FILTER_SUPPLY_FULL, OnOffType.from(data.isFilterSupplyFull()));
         updateState(CHANNEL_FILTER_EXTRACT_FULL, OnOffType.from(data.isFilterExtractFull()));
 
-        Integer filterStatusSupply = data.getFilterStatusSupply();
-        if (filterStatusSupply != null) {
-            updateState(CHANNEL_FILTER_STATUS_SUPPLY, new DecimalType(filterStatusSupply));
-            String supplyDesc = FILTER_STATUS_DESCRIPTION_MAP.getOrDefault(filterStatusSupply, "Unknown");
-            updateState(CHANNEL_FILTER_STATUS_SUPPLY_DESC, new StringType(supplyDesc));
-        }
-
-        Integer filterStatusExtract = data.getFilterStatusExtract();
-        if (filterStatusExtract != null) {
-            updateState(CHANNEL_FILTER_STATUS_EXTRACT, new DecimalType(filterStatusExtract));
-            String extractDesc = FILTER_STATUS_DESCRIPTION_MAP.getOrDefault(filterStatusExtract, "Unknown");
-            updateState(CHANNEL_FILTER_STATUS_EXTRACT_DESC, new StringType(extractDesc));
-        }
+        updateFilterStatus(CHANNEL_FILTER_STATUS_SUPPLY, CHANNEL_FILTER_STATUS_SUPPLY_DESC,
+                data.getFilterStatusSupply());
+        updateFilterStatus(CHANNEL_FILTER_STATUS_EXTRACT, CHANNEL_FILTER_STATUS_EXTRACT_DESC,
+                data.getFilterStatusExtract());
 
         updateState(CHANNEL_FILTER_HOURS, new QuantityType<>(data.getFilterHours(), Units.HOUR));
 
@@ -271,10 +270,8 @@ public class FreeairHandler extends BaseThingHandler {
         String cloudTimestamp = data.getTimestamp();
         if (cloudTimestamp != null && !cloudTimestamp.isEmpty()) {
             try {
-                // Format from API: "YYYY-MM-DD HH:MM:SS"
-                DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-                LocalDateTime localDateTime = LocalDateTime.parse(cloudTimestamp, formatter);
-                ZonedDateTime zonedDateTime = localDateTime.atZone(ZoneId.systemDefault());
+                LocalDateTime localDateTime = LocalDateTime.parse(cloudTimestamp, CLOUD_TIMESTAMP_FORMAT);
+                ZonedDateTime zonedDateTime = localDateTime.atZone(CLOUD_TIME_ZONE);
                 updateState(CHANNEL_LAST_UPDATED, new DateTimeType(zonedDateTime));
             } catch (DateTimeParseException e) {
                 logger.debug("Failed to parse cloud timestamp '{}': {}", cloudTimestamp, e.getMessage());
@@ -287,6 +284,21 @@ public class FreeairHandler extends BaseThingHandler {
         // Efficiency channels
         updateState(CHANNEL_ENERGY_SAVINGS, new QuantityType<>(data.getEnergySavings(), Units.WATT));
         updateState(CHANNEL_HEAT_RECOVERY, new QuantityType<>(data.getHeatRecovery(), Units.PERCENT));
+    }
+
+    /**
+     * Update the status and description channel of a filter. Both are UNDEF if the status cannot be determined,
+     * e.g. because the fan is off.
+     */
+    private void updateFilterStatus(String statusChannel, String descriptionChannel, @Nullable Integer status) {
+        if (status == null) {
+            updateState(statusChannel, UnDefType.UNDEF);
+            updateState(descriptionChannel, UnDefType.UNDEF);
+        } else {
+            updateState(statusChannel, new DecimalType(status));
+            updateState(descriptionChannel,
+                    new StringType(FILTER_STATUS_DESCRIPTION_MAP.getOrDefault(status, "Unknown")));
+        }
     }
 
     private void updateProperties(FreeairDeviceData data) {

@@ -12,6 +12,7 @@
  */
 package org.openhab.binding.freeair.internal;
 
+import java.time.ZoneId;
 import java.util.Map;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
@@ -37,6 +38,9 @@ public class FreeairBindingConstants {
     public static final String DATA_URL = BASE_URL + "getDataHexAjax.php";
     public static final String ERROR_URL = BASE_URL + "getErrorTextLong.php";
     public static final String CONTROL_URL = BASE_URL + "bf.php";
+
+    // The cloud reports timestamps in German local time without a zone
+    public static final ZoneId CLOUD_TIME_ZONE = ZoneId.of("Europe/Berlin");
 
     // Channel Group IDs
     public static final String GROUP_TEMPERATURE = "temperature";

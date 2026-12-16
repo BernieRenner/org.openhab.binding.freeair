@@ -34,6 +34,7 @@
     <bnd.plugin.version>7.0.0</bnd.plugin.version>
     <jar.plugin.version>3.4.2</jar.plugin.version>
     <flatten.plugin.version>1.6.0</flatten.plugin.version>
+    <surefire.plugin.version>3.5.2</surefire.plugin.version>
   </properties>
 
   <!-- Build for openHAB 5.0.0: mvn -Poh50 clean package -->
@@ -136,6 +137,15 @@
       <version>2.0.13</version>
       <scope>provided</scope>
     </dependency>
+
+    <!-- Unit tests (JUnit, Mockito) -->
+    <dependency>
+      <groupId>org.openhab.core.bom</groupId>
+      <artifactId>org.openhab.core.bom.test</artifactId>
+      <version>${oh.version}</version>
+      <type>pom</type>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -150,6 +160,13 @@
           <showWarnings>true</showWarnings>
           <showDeprecation>true</showDeprecation>
         </configuration>
+      </plugin>
+
+      <!-- Unit tests -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${surefire.plugin.version}</version>
       </plugin>
 
       <!-- Generate proper OSGi manifest + DS from annotations -->

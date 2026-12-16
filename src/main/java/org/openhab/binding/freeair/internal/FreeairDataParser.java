@@ -33,6 +33,14 @@ import org.slf4j.LoggerFactory;
 @NonNullByDefault
 public class FreeairDataParser {
 
+    // Plausibility limits, same values as the FreeAir Connect web application
+    private static final double TEMP_MIN = -50;
+    private static final double TEMP_MAX = 100;
+    private static final int HUMIDITY_MAX = 100;
+
+    // Below this difference between extract and outdoor air (in K) no efficiency can be calculated
+    private static final double MIN_TEMP_DIFFERENCE = 2;
+
     private final Logger logger = LoggerFactory.getLogger(FreeairDataParser.class);
 
     private final String password;
@@ -93,7 +101,14 @@ public class FreeairDataParser {
             }
 
             // Parse the decrypted binary data
-            return parseData(decrypted, timestamp, version, versionFa100);
+            FreeairDeviceData data = parseData(decrypted, timestamp, version, versionFa100);
+
+            // The cipher has no integrity check: a wrong password yields random values instead of an error
+            if (!isPlausible(data)) {
+                logger.warn("Decrypted device data is not plausible, please check the password");
+                return null;
+            }
+            return data;
         } catch (Exception e) {
             logger.error("Failed to parse FreeAir data: {}", e.getMessage());
             return null;
@@ -115,19 +130,15 @@ public class FreeairDataParser {
             logger.trace("Encrypted data: {} bytes", encryptedData.length);
 
             // Determine IV and key size based on version
-            String[] versionNumbers = version.split("x");
-            int major = Integer.parseInt(versionNumbers[0]);
-            int minor = Integer.parseInt(versionNumbers[1]);
-
             byte[] iv;
             int keySize;
 
-            if (major == 2 && (minor <= 13 || minor == 20 || minor == 21)) {
-                iv = hexStringToByteArray("000102030405060708090a0b0c0d0e0f");
-                keySize = 16;
-            } else {
+            if (usesAes256(version)) {
                 iv = hexStringToByteArray("30313233343536373839303132333435");
                 keySize = 32;
+            } else {
+                iv = hexStringToByteArray("000102030405060708090a0b0c0d0e0f");
+                keySize = 16;
             }
 
             // Pad password with zeros to required size
@@ -301,29 +312,69 @@ public class FreeairDataParser {
         int operatingHours = lowPlusHighSuper(data[14] & 0xFF, data[15] & 0xFF, operatingHoursSuperHigh);
         deviceData.setOperatingHours(operatingHours);
 
-        // RSSI: full byte at position 47, signed (Python reference uses byte[47] always)
-        int rssiRaw = (47 < data.length) ? (data[47] & 0xFF) : 0;
+        // RSSI: full byte, signed. AES-256 firmware stores it at byte 43, AES-128 firmware at byte 47
+        int rssiPos = usesAes256(version) ? 43 : 47;
+        int rssiRaw = (rssiPos < data.length) ? (data[rssiPos] & 0xFF) : 0;
         deviceData.setRssi(asSigned(rssiRaw, 8));
 
         // Efficiency calculations
         double tempExtract = deviceData.getTempExtract();
         double tempOutdoor = deviceData.getTempOutdoor();
         double tempSupply = deviceData.getTempSupply();
-
-        if (tempExtract - tempOutdoor < 2) {
-            deviceData.setEnergySavings(0);
-        } else {
-            deviceData.setEnergySavings((int) Math.round((airFlow * (tempSupply - tempOutdoor)) / 3 + 0.5));
-        }
-
-        if (airFlow == 0 || tempExtract - tempOutdoor < 2) {
-            deviceData.setHeatRecovery(100);
-        } else {
-            double recovery = 100 * (1 - (tempExtract - tempSupply) / (tempExtract - tempOutdoor));
-            deviceData.setHeatRecovery((int) Math.round(recovery + 0.5));
-        }
+        deviceData.setEnergySavings(calculateEnergySavings(airFlow, tempSupply, tempOutdoor, tempExtract));
+        deviceData.setHeatRecovery(calculateHeatRecovery(airFlow, tempSupply, tempOutdoor, tempExtract));
 
         return deviceData;
+    }
+
+    /**
+     * Check if the firmware uses AES-256. Versions 2.x up to 2.13 as well as 2.20 and 2.21 use AES-128.
+     *
+     * @param version firmware version as sent by the cloud, e.g. "2x22"
+     */
+    private static boolean usesAes256(String version) {
+        String[] versionNumbers = version.split("x");
+        int major = Integer.parseInt(versionNumbers[0]);
+        int minor = Integer.parseInt(versionNumbers[1]);
+        return !(major == 2 && (minor <= 13 || minor == 20 || minor == 21));
+    }
+
+    private static boolean isPlausible(FreeairDeviceData data) {
+        return isPlausibleTemperature(data.getTempSupply()) && isPlausibleTemperature(data.getTempOutdoor())
+                && isPlausibleTemperature(data.getTempExhaust()) && isPlausibleTemperature(data.getTempExtract())
+                && isPlausibleTemperature(data.getTempVirtSupExit()) && data.getHumidityOutdoor() <= HUMIDITY_MAX
+                && data.getHumidityExtract() <= HUMIDITY_MAX;
+    }
+
+    private static boolean isPlausibleTemperature(double temperature) {
+        return temperature >= TEMP_MIN && temperature <= TEMP_MAX;
+    }
+
+    /**
+     * Calculate the power in W that is recovered from the extract air.
+     * The result is positive if the recovery helps: it warms the supply air while it is colder outside, and cools it
+     * while it is warmer outside.
+     *
+     * The divisor 3 combines heat capacity (1000 Ws/(kg*K)), density of air (1.29 kg/m³) and 3600 s/h.
+     */
+    static int calculateEnergySavings(int airFlow, double tempSupply, double tempOutdoor, double tempExtract) {
+        double difference = tempExtract - tempOutdoor;
+        if (Math.abs(difference) < MIN_TEMP_DIFFERENCE) {
+            return 0;
+        }
+        return (int) Math.round(airFlow * (tempSupply - tempOutdoor) * Math.signum(difference) / 3);
+    }
+
+    /**
+     * Calculate the heat recovery efficiency in %.
+     * Like the FreeAir Connect web application, this returns 100 if no efficiency can be calculated.
+     */
+    static int calculateHeatRecovery(int airFlow, double tempSupply, double tempOutdoor, double tempExtract) {
+        double difference = tempExtract - tempOutdoor;
+        if (airFlow == 0 || Math.abs(difference) < MIN_TEMP_DIFFERENCE) {
+            return 100;
+        }
+        return (int) Math.round(100 * (tempSupply - tempOutdoor) / difference);
     }
 
     /**

@@ -188,6 +188,10 @@ the status cannot be determined and will show as UNDEF. The `filterSupplyFull` a
 | efficiency#energySavings      | Number:Power         | Calculated energy savings (W)  |
 | efficiency#heatRecovery       | Number:Dimensionless | Heat recovery efficiency (%)   |
 
+Note: `energySavings` is the heating power recovered from the extract air or, when it is warmer outside than inside,
+the cooling power. If the extract and outdoor temperatures differ by less than 2 °C, no efficiency can be calculated
+and the channels show 0 W and 100 %. `heatRecovery` also shows 100 % while there is no air flow.
+
 ## Full Example
 
 ### Thing Configuration

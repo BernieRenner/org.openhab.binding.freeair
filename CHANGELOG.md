@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
+## [1.1.1] - Unreleased
+
+### Fixed
+
+- `energySavings` and `heatRecovery` are now also calculated when it is warmer outside than inside. `energySavings` is then the cooling power kept in the building. Before, the binding reported 0 W and 100 %.
+- `energySavings` and `heatRecovery` are no longer rounded up by up to one unit, which could result in 101 % heat recovery
+- `rssi` is read from the correct position on devices with AES-256 firmware
+- Filter status and filter description change to `UNDEF` when the status cannot be determined, instead of keeping the last value
+- `lastUpdated` is correct if openHAB does not run in the German time zone, e.g. in a container that uses UTC
+- Implausible data, e.g. after decryption with a wrong password, is rejected instead of being shown as random values
+- A percent sign in an error text no longer stops the polling. Other unexpected errors now set the Thing to `OFFLINE`, and polling continues.
+
+### Added
+
+- Unit tests
+
 ## [1.0.0] - 2026-01-05
 
 ### Added

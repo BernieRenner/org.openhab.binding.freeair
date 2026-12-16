@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -40,6 +41,9 @@ import org.slf4j.LoggerFactory;
  */
 @NonNullByDefault
 public class FreeairApiClient {
+
+    // A percent sign that does not start a valid escape sequence
+    private static final Pattern STRAY_PERCENT = Pattern.compile("%(?![0-9a-fA-F]{2})");
 
     private final Logger logger = LoggerFactory.getLogger(FreeairApiClient.class);
 
@@ -301,8 +305,9 @@ public class FreeairApiClient {
 
     /**
      * Parse a URL-encoded query string into a map.
+     * Percent signs that are not part of an escape sequence are kept as they are.
      */
-    private Map<String, String> parseQueryString(String queryString) {
+    static Map<String, String> parseQueryString(String queryString) {
         Map<String, String> result = new HashMap<>();
         String[] pairs = queryString.split("&");
         for (String pair : pairs) {
@@ -311,7 +316,8 @@ public class FreeairApiClient {
                 String key = pair.substring(0, idx);
                 String value = idx < pair.length() - 1 ? pair.substring(idx + 1) : "";
                 // URL decode the value
-                result.put(key, URLDecoder.decode(value, StandardCharsets.UTF_8));
+                String encoded = STRAY_PERCENT.matcher(value).replaceAll("%25");
+                result.put(key, URLDecoder.decode(encoded, StandardCharsets.UTF_8));
             }
         }
         return result;
