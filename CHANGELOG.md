@@ -30,7 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 - The Thing shows a configuration error if the login is rejected, and only tries again every hour. The cloud may block the login after too many attempts.
 - If the cloud cannot be reached, the binding tries again after 30 seconds and then at increasing intervals up to `refreshInterval`
-- The JAR has the version of the binding instead of the openHAB version, and one JAR runs on openHAB 5.0 to 5.3. Delete the old JAR (`…-5.0.0.jar` or `…-5.1.0.jar`) when you update.
+- openHAB 5.2 or 5.3 is required. openHAB 5.0 and 5.1 are no longer supported.
+- The JAR has the version of the binding instead of the openHAB version, and one JAR runs on openHAB 5.2 and 5.3. Delete the old JAR (`…-5.0.0.jar` or `…-5.1.0.jar`) when you update.
 - GitHub Actions builds and tests the JAR and attaches it to the release
 - Revised documentation
 

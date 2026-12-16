@@ -4,9 +4,9 @@
 
   <!--
     Standalone build of the FreeAir binding.
-    It compiles against the released openHAB core 5.0.x BOMs and uses the same bnd defaults as the official
+    It compiles against the released openHAB core 5.2.x BOMs and uses the same bnd defaults as the official
     openhab-addons build (version-free imports of org.openhab.*). HTTP uses the JDK client (java.net.http) instead of
-    Jetty, so the same JAR runs on openHAB 5.0 to 5.2 (Jetty 9) and 5.3 (Jetty 12).
+    Jetty, so the same JAR runs on openHAB 5.2 (Jetty 9) and 5.3 (Jetty 12).
     Check the build against openHAB 5.3: mvn -P openhab-5.3 clean verify
     Install: copy target/org.openhab.binding.freeair-*.jar into $OPENHAB_ADDONS.
   -->
@@ -32,7 +32,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <oh.java.version>21</oh.java.version>
     <maven.compiler.release>${oh.java.version}</maven.compiler.release>
-    <ohc.version>5.0.0</ohc.version>
+    <ohc.version>5.2.5</ohc.version>
     <bnd.version>7.3.0</bnd.version>
   </properties>
 
@@ -78,7 +78,7 @@
 
   <profiles>
     <profile>
-      <!-- compile and test against the openHAB 5.3 milestone (Jetty 12, Karaf 4.5); the release JAR is built against 5.0 -->
+      <!-- compile and test against the openHAB 5.3 milestone (Jetty 12, Karaf 4.5); the release JAR is built against 5.2 -->
       <id>openhab-5.3</id>
       <properties>
         <ohc.version>5.3.0.M7</ohc.version>

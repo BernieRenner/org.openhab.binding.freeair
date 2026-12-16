@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/openHAB-5.0%20to%205.3-e64a19?logo=openhab&logoColor=white" alt="openHAB 5.0 to 5.3">
+  <img src="https://img.shields.io/badge/openHAB-5.2%20%7C%205.3-e64a19?logo=openhab&logoColor=white" alt="openHAB 5.2 | 5.3">
   <img src="https://img.shields.io/badge/Java-21-007396" alt="Java 21">
   <img src="https://img.shields.io/badge/License-EPL--2.0-blue" alt="License: EPL-2.0">
 </p>
@@ -51,7 +51,7 @@ The binding only talks to the FreeAir Connect cloud, so it needs an internet con
 
 - A freeAir 100 device that is registered at [FreeAir Connect](https://www.freeair-connect.de)
 - The serial number of the device and its FreeAir Connect password (ASCII characters only)
-- openHAB **5.0** to **5.3**
+- openHAB **5.2** or **5.3**
 
 Version 1.2.0 or later is required. The cloud interface that older versions use has been switched off.
 
@@ -338,7 +338,7 @@ You need JDK 21 and Maven 3.9 or later.
 
 The JAR is written to `target/`.
 
-The JAR is built against openHAB 5.0 and also runs on newer versions up to 5.3. To check that the code still compiles and passes the tests against openHAB 5.3, run:
+The JAR is built against openHAB 5.2 and also runs on 5.3, because the binding uses the JDK HTTP client instead of openHAB's Jetty (Jetty 9 in 5.2, Jetty 12 in 5.3). To check that the code still compiles and passes the tests against openHAB 5.3, run:
 
 ```bash
 mvn -P openhab-5.3 clean verify
