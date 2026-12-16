@@ -39,6 +39,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - The Thing goes `OFFLINE` if the device has not sent data to the cloud for 2 hours. The time can be changed with the new parameter `maxDataAge`.
 - Unit tests
 
+## [1.1.0] - 2026-01-07
+
+### Added
+
+- Channel `errorText` with a readable description of the device error
+- Channels `filterStatusSupplyDescription` and `filterStatusExtractDescription`
+- Channels `lastUpdated` (last data sent by the device) and `lastFetched` (last request by the binding)
+- Example sitemap with a screenshot
+
+### Changed
+
+- `filterStatusSupply` and `filterStatusExtract` use the scale 1 (new) to 4 (full) instead of 0 to 4. They are not updated while the fan is too slow to determine the status.
+- The filter status is always 4 (full) if the device reports a full filter
+- `airFlow` and `airFlowAvg` have the item type `Number:VolumetricFlowRate` instead of `Number`
+- `rssi` has the item type `Number` instead of `Number:Power`
+- `rssi` is read from the same position for all firmware versions. This is wrong for devices with AES-256 firmware and is corrected in 1.2.0.
+
 ## [1.0.0] - 2026-01-05
 
 ### Added
