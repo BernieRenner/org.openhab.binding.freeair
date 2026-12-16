@@ -1,6 +1,6 @@
-This content is produced and maintained by the openHAB project.
-
-* Project home: https://www.openhab.org
+This is a standalone add-on for openHAB (https://www.openhab.org).
+It follows the openHAB add-on structure but is not part of the official
+openhab-addons repository.
 
 == Declared Project Licenses
 
@@ -10,4 +10,16 @@ https://www.eclipse.org/legal/epl-2.0/.
 
 == Source Code
 
-https://github.com/openhab/openhab-addons
+The source code is published in this repository.
+
+== Third-party Content
+
+The knowledge of the undocumented cloud API and the data format was derived from
+the official FreeAir Connect web application (https://www.freeair-connect.de).
+The MIT-licensed project ha_freeair_connect
+(https://github.com/mampfes/ha_freeair_connect) helped to find the position of
+the signal strength.
+
+bluMartin, freeAir and the freeAir logo (src/main/resources/icon.svg) belong to
+bluMartin GmbH. They are used only to identify the supported product. This
+binding is not affiliated with, sponsored or endorsed by bluMartin.

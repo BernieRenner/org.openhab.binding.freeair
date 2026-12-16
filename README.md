@@ -1,210 +1,208 @@
-# FreeAir Binding
+<p align="center">
+  <img src="src/main/resources/icon.svg" alt="freeAir" width="110">
+</p>
 
-This binding integrates bluMartin FreeAir ventilation systems with openHAB via the FreeAir Connect cloud service.
-It allows monitoring of temperatures, humidity, CO2, air pressure, fan speeds, filter status, and control of ventilation modes.
+<h1 align="center">FreeAir Binding for openHAB</h1>
 
-This is an example of items in a sitemap:
+<p align="center">
+  Monitor and control your <a href="https://www.blumartin.de">bluMartin freeAir</a> ventilation units via FreeAir Connect.
+</p>
 
-![Sitemap Sample](sitemap.sample.png)
+<p align="center">
+  <img src="https://img.shields.io/badge/openHAB-5.0%20to%205.3-e64a19?logo=openhab&logoColor=white" alt="openHAB 5.0 to 5.3">
+  <img src="https://img.shields.io/badge/Java-21-007396" alt="Java 21">
+  <img src="https://img.shields.io/badge/License-EPL--2.0-blue" alt="License: EPL-2.0">
+</p>
 
-## Prerequisites
+> [!NOTE]
+> This is an unofficial, community-built binding. It is not affiliated with or endorsed by bluMartin GmbH.
 
-### FreeAir Connect Registration
+---
 
-Your freeAir 100 device must be registered at [https://www.freeair-connect.de](https://www.freeair-connect.de) before using this binding.
-The serial number and password from your FreeAir Connect account are required to configure the binding.
+## Features
 
-### Java Cryptography Extension (JCE) Unlimited Strength Policy
+- 🌡️ **Air values**: temperatures, humidity, CO2 and air pressure
+- 💨 **Ventilation**: fan speeds, air flow and vent positions
+- 🎛️ **Control** of the comfort level and the operation mode
+- 🧽 **Filter status** of the supply and extract filter, with operating hours
+- ♻️ **Efficiency**: recovered heat in watts and percent
+- ⚠️ **Diagnostics**: error texts, signal strength, and a warning if a device no longer sends data
 
-**Important:** FreeAir devices with firmware version 2.14 and higher use AES-256 encryption.
-Java requires the unlimited strength cryptography policy to be enabled for AES-256 to work.
+![Channels in openHAB](doc/sitemap.png)
 
-#### Docker Installation
+## How It Works
 
-If running openHAB in Docker, set the environment variable:
+```mermaid
+flowchart LR
+    OH["openHAB<br/>FreeAir binding"]
+    CLOUD[("FreeAir Connect<br/>cloud")]
+    DEV["freeAir device"]
 
-```
-CRYPTO_POLICY=unlimited
-```
-
-Example docker-compose.yml:
-
-```yaml
-services:
-  openhab:
-    image: openhab/openhab:latest
-    environment:
-      - CRYPTO_POLICY=unlimited
-```
-
-#### Manual/Package Installation
-
-For Java 8u161+ and Java 11+, unlimited cryptography is enabled by default.
-If you encounter "Illegal key size" errors, edit `$JAVA_HOME/conf/security/java.security` and ensure:
-
-```
-crypto.policy=unlimited
+    OH -- "HTTPS, every 10 min<br/>values, commands" --> CLOUD
+    DEV -- "from time to time<br/>sends values, fetches commands" --> CLOUD
 ```
 
-## Supported Things
+The binding only talks to the FreeAir Connect cloud, so it needs an internet connection. The device contacts the cloud on its own schedule, often 25 minutes or more apart. Two things follow from this:
 
-- `device`: FreeAir ventilation device connected via FreeAir Connect cloud
+- **Values** are as old as the last contact of the device, see `diagnostics#lastUpdated`.
+- **Commands** reach the device at its next contact. This can take half an hour or longer, see [Control](#control).
 
-Tested with firmware versions:
+## Requirements
 
-- 2.9.0 (AES-128 encryption)
-- 2.14.0 (AES-256 encryption)
-- 2.22.0 (AES-256 encryption)
+- A freeAir 100 device that is registered at [FreeAir Connect](https://www.freeair-connect.de)
+- The serial number of the device and its FreeAir Connect password (ASCII characters only)
+- openHAB **5.0** to **5.3**
 
-## Discovery
+Version 1.2.0 or later is required. The cloud interface that older versions use has been switched off.
 
-Auto-discovery is not supported.
-Devices must be configured manually using the serial number and password from your FreeAir Connect account.
+Tested with the firmware versions 2.9, 2.14 and 2.22.
 
-## Thing Configuration
+> [!IMPORTANT]
+> **openHAB in Docker:** firmware 2.14 and later uses AES-256 encryption. Set the environment variable `CRYPTO_POLICY=unlimited` for the openHAB container, otherwise the data can't be decrypted. Other installations with Java 21 need no setting.
 
-| Name            | Type    | Description                                  | Default | Required |
-|-----------------|---------|----------------------------------------------|---------|----------|
-| serialNumber    | text    | Serial number of the FreeAir device          | N/A     | yes      |
-| password        | text    | Password for the FreeAir Connect account     | N/A     | yes      |
-| refreshInterval | integer | Interval to poll data from the cloud (sec)   | 600     | no       |
-| maxDataAge      | integer | Max. age of the device data (min), 0 = off   | 120     | no       |
+## Installation
 
-The cloud keeps sending the last known data if a device is switched off or has lost its connection.
-If the data is older than `maxDataAge`, the Thing goes OFFLINE. The channels still show the last known values.
+1. Download the latest `org.openhab.binding.freeair-*.jar` from the [Releases](../../releases/latest) page.
+2. Copy it into the `addons` folder of your openHAB installation, e.g. `/usr/share/openhab/addons/` (Debian/Ubuntu package) or `$OPENHAB_ADDONS`.
+3. openHAB loads it automatically. To check, run `bundle:list | grep -i freeair` in the openHAB console (`openhab-cli console`).
+
+To update, replace the JAR with the new one.
+
+The binding has its own version numbers (1.1.0, 1.2.0, …). They don't follow openHAB's version; the openHAB version you need is listed under [Requirements](#requirements).
+
+> [!WARNING]
+> **Updating from 1.1.0 or 1.0.0:** these JARs were named after the openHAB version (`…-5.0.0.jar` and `…-5.1.0.jar`). Delete the old file, otherwise two versions of the binding are installed. Your things and items stay unchanged.
+
+## Setup
+
+In openHAB, go to *Settings → Things → + → FreeAir Connect Binding → FreeAir Connect Device* and enter the serial number and the password. Add one thing for each device; there is no automatic discovery.
+
+Or use a `.things` file, see [Full Example](#full-example).
+
+## Configuration
+
+### Device (`device`)
+
+| Parameter | Default | Description |
+|---|---|---|
+| `serialNumber` | | Serial number of the device |
+| `password` | | FreeAir Connect password of the device |
+| `refreshInterval` | `600` | Seconds between two requests to the cloud, minimum 60 (advanced) |
+| `maxDataAge` | `120` | The thing goes OFFLINE if the device has not sent data for this time in minutes. `0` turns the check off (advanced). |
+
+The cloud keeps the last values if a device is switched off or has lost its connection. The thing is then OFFLINE, and the channels still show these last values.
+
+If the cloud can't be reached, the binding tries again after 30 seconds and then at increasing intervals up to `refreshInterval`. After a rejected login it only tries again every hour, because the cloud may block the login after too many attempts. Changing the configuration starts a new attempt immediately.
+
+Thing properties: `firmwareVersion`, `versionFa100`, `boardVersion`.
 
 ## Channels
 
-Channels are organized into groups for easier navigation.
+### Temperature
 
-### Temperature Group
+| Channel | Type | Description |
+|---|---|---|
+| `temperature#tempOutdoor` | Number:Temperature | Outdoor air |
+| `temperature#tempSupply` | Number:Temperature | Supply air |
+| `temperature#tempExtract` | Number:Temperature | Extract air |
+| `temperature#tempExhaust` | Number:Temperature | Exhaust air |
+| `temperature#tempVirtSupExit` | Number:Temperature | Virtual supply exit |
 
-| Channel                       | Type               | Description                          |
-|-------------------------------|--------------------|--------------------------------------|
-| temperature#tempOutdoor       | Number:Temperature | Outdoor air temperature              |
-| temperature#tempSupply        | Number:Temperature | Supply air temperature               |
-| temperature#tempExtract       | Number:Temperature | Extract air temperature              |
-| temperature#tempExhaust       | Number:Temperature | Exhaust air temperature              |
-| temperature#tempVirtSupExit   | Number:Temperature | Virtual supply exit temperature      |
+### Humidity and Air Quality
 
-### Humidity Group
+| Channel | Type | Description |
+|---|---|---|
+| `humidity#humidityOutdoor` | Number:Dimensionless | Relative humidity of the outdoor air in % |
+| `humidity#humidityExtract` | Number:Dimensionless | Relative humidity of the extract air in % |
+| `airQuality#co2Extract` | Number:Dimensionless | CO2 in the extract air in ppm |
+| `airQuality#airPressure` | Number:Pressure | Air pressure in hPa |
 
-| Channel                       | Type                 | Description                        |
-|-------------------------------|----------------------|------------------------------------|
-| humidity#humidityOutdoor      | Number:Dimensionless | Outdoor relative humidity (%)      |
-| humidity#humidityExtract      | Number:Dimensionless | Extract air relative humidity (%)  |
+### Ventilation
 
-### Air Quality Group
+| Channel | Type | Description |
+|---|---|---|
+| `ventilation#fanSpeed` | Number | Fan speed level, 0–10 |
+| `ventilation#fanSpeedSupply` / `fanSpeedExtract` | Number | Speed of the supply and extract fan in rpm |
+| `ventilation#airFlow` / `airFlowAvg` | Number:VolumetricFlowRate | Current and average air flow in m³/h |
+| `ventilation#ventPosExtract` / `ventPosBath` / `ventPosSupply` / `ventPosBypass` | Number | Vent positions, 0–31 |
 
-| Channel                       | Type             | Description                          |
-|-------------------------------|------------------|--------------------------------------|
-| airQuality#co2Extract         | Number:Dimensionless | CO2 level in extract air (ppm)   |
-| airQuality#airPressure        | Number:Pressure  | Atmospheric pressure (hPa)           |
+### Filter
 
-### Ventilation Group
+| Channel | Type | Description |
+|---|---|---|
+| `filter#filterSupplyFull` / `filterExtractFull` | Switch | ON if the device reports a full filter |
+| `filter#filterStatusSupply` / `filterStatusExtract` | Number | Filter status, 1–4 (see below) |
+| `filter#filterStatusSupplyDescription` / `filterStatusExtractDescription` | String | Filter status as text |
+| `filter#filterHours` | Number:Time | Operating hours of the filter |
 
-| Channel                       | Type   | Description                          |
-|-------------------------------|--------|--------------------------------------|
-| ventilation#fanSpeed          | Number | Fan speed level (0-10)               |
-| ventilation#fanSpeedSupply    | Number | Supply fan speed (RPM)               |
-| ventilation#fanSpeedExtract   | Number | Extract fan speed (RPM)              |
-| ventilation#airFlow           | Number | Current air flow (m³/h)              |
-| ventilation#airFlowAvg        | Number | Average air flow (m³/h)              |
-| ventilation#ventPosExtract    | Number | Extract vent position (0-31)         |
-| ventilation#ventPosBath       | Number | Bathroom vent position (0-31)        |
-| ventilation#ventPosSupply     | Number | Supply vent position (0-31)          |
-| ventilation#ventPosBypass     | Number | Bypass vent position (0-31)          |
+| Filter status | Meaning | Share of the expected fan speed range |
+|:---:|---|---|
+| 1 | New | 0–40 % |
+| 2 | Light | 40–70 % |
+| 3 | Moderate | 70–95 % |
+| 4 | Full | over 95 % |
 
-### Filter Group
+The filter status is calculated from the fan speed. It is `UNDEF` while the fan is off or too slow. The two `Full` switches come from the device and are always available.
 
-| Channel                              | Type        | Description                          |
-|--------------------------------------|-------------|--------------------------------------|
-| filter#filterSupplyFull              | Switch      | Supply filter is full (ON/OFF)       |
-| filter#filterExtractFull             | Switch      | Extract filter is full (ON/OFF)      |
-| filter#filterStatusSupply            | Number      | Supply filter status (1-4 scale)     |
-| filter#filterStatusExtract           | Number      | Extract filter status (1-4 scale)    |
-| filter#filterStatusSupplyDescription | String      | Supply filter condition description  |
-| filter#filterStatusExtractDescription| String      | Extract filter condition description |
-| filter#filterHours                   | Number:Time | Filter operating hours               |
+### Control
 
-**Filter Status values:**
+| Channel | Type | R/W | Description |
+|---|---|---|---|
+| `control#comfortLevel` | Number | RW | Comfort level, 1–5 |
+| `control#operationMode` | String | RW | `comfort`, `sleep`, `turbo` or `turbo_cool` |
+| `control#controlAuto` | String | R | What the automatic control is doing (see below) |
 
-| Value | Label    | Description                                    |
-|-------|----------|------------------------------------------------|
-| 1     | New      | Filter is clean (~0-40% of expected RPM range) |
-| 2     | Light    | Filter is lightly used (~40-70% of range)      |
-| 3     | Moderate | Filter is moderately dirty (~70-95% of range)  |
-| 4     | Full     | Filter needs replacement (>95% of range)       |
+After a command, `comfortLevel` and `operationMode` show the new value until the device confirms it. They change back if the device still reports the old value 10 minutes after its next contact with the cloud, or if there is no confirmation within 2 hours.
 
-Note: Filter status is calculated from fan RPM. When the fan is off or at very low speed,
-the status cannot be determined and will show as UNDEF. The `filterSupplyFull` and
-`filterExtractFull` switches provide direct device flags that are always available.
+`operationMode` can also show `service`, `test` or `manufacturer`. These modes can't be selected, and `comfortLevel` can't be changed while one of them is active.
 
-### Control Group
+| `controlAuto` | Meaning |
+|---|---|
+| `min_ventilation` | Minimum ventilation |
+| `humidity_reduction_rel` / `humidity_reduction_abs` | Reduction of the relative or absolute humidity |
+| `active_cooling` | Active cooling |
+| `co2_reduction` | CO2 reduction |
+| `water_insertion` | Water insertion |
+| `outdoor_temp_lt_22_degc` | Outdoor temperature below −22 °C |
+| `humidity_input` | Humidity input |
 
-| Channel                       | Type   | Read/Write | Description                    |
-|-------------------------------|--------|------------|--------------------------------|
-| control#comfortLevel          | Number | RW         | Comfort level setting (1-5)    |
-| control#operationMode         | String | RW         | Operation mode (see below)     |
-| control#controlAuto           | String | R          | Current automatic control mode |
+### Features
 
-**Operation Mode values:**
+| Channel | Type | Description |
+|---|---|---|
+| `features#humidityReductionMode` | Switch | Humidity reduction is active |
+| `features#summerCooling` | Switch | Summer cooling is active |
+| `features#deicing` | Switch | Deicing is active |
 
-- `comfort` - Normal comfort mode
-- `sleep` - Sleep/quiet mode
-- `turbo` - High ventilation mode
-- `turbo_cool` - Turbo cooling mode
+### Diagnostics
 
-**Auto Control Mode values (read-only):**
+| Channel | Type | Description |
+|---|---|---|
+| `diagnostics#errorState` | Number | Error code of the device |
+| `diagnostics#errorText` | String | Description of the error, `OK` if there is none |
+| `diagnostics#operatingHours` | Number:Time | Total operating hours |
+| `diagnostics#rssi` | Number | Wi-Fi signal strength in dBm |
+| `diagnostics#lastUpdated` | DateTime | When the device last sent data to the cloud |
+| `diagnostics#lastFetched` | DateTime | When the binding last fetched data from the cloud |
 
-- `min_ventilation` - Minimum ventilation
-- `humidity_reduction_rel` - Humidity reduction (relative)
-- `humidity_reduction_abs` - Humidity reduction (absolute)
-- `active_cooling` - Active cooling
-- `co2_reduction` - CO2 reduction
-- `water_insertion` - Water insertion
-- `outdoor_temp_lt_22_degc` - Outdoor temp < -22°C
-- `humidity_input` - Humidity input
+### Efficiency
 
-### Features Group
+| Channel | Type | Description |
+|---|---|---|
+| `efficiency#energySavings` | Number:Power | Heating power recovered from the extract air, or cooling power kept in the building when it is warmer outside |
+| `efficiency#heatRecovery` | Number:Dimensionless | Heat recovery in % |
 
-| Channel                       | Type   | Description                          |
-|-------------------------------|--------|--------------------------------------|
-| features#humidityReductionMode| Switch | Humidity reduction mode active       |
-| features#summerCooling        | Switch | Summer cooling active                |
-| features#deicing              | Switch | Deicing/defrost active               |
-
-### Diagnostics Group
-
-| Channel                       | Type        | Description                          |
-|-------------------------------|-------------|--------------------------------------|
-| diagnostics#errorState        | Number      | Device error state code              |
-| diagnostics#errorText         | String      | Human-readable error description     |
-| diagnostics#operatingHours    | Number:Time | Total operating hours                |
-| diagnostics#rssi              | Number      | Wireless signal strength (dBm)       |
-| diagnostics#lastUpdated       | DateTime    | When device last sent data to cloud  |
-| diagnostics#lastFetched       | DateTime    | When data was last fetched by binding|
-
-### Efficiency Group
-
-| Channel                       | Type                 | Description                    |
-|-------------------------------|----------------------|--------------------------------|
-| efficiency#energySavings      | Number:Power         | Calculated energy savings (W)  |
-| efficiency#heatRecovery       | Number:Dimensionless | Heat recovery efficiency (%)   |
-
-Note: `energySavings` is the heating power recovered from the extract air or, when it is warmer outside than inside,
-the cooling power. If the extract and outdoor temperatures differ by less than 2 °C, no efficiency can be calculated
-and the channels show 0 W and 100 %. `heatRecovery` also shows 100 % while there is no air flow.
+If the extract and outdoor temperatures differ by less than 2 °C, the efficiency can't be calculated and the channels show 0 W and 100 %. `heatRecovery` also shows 100 % while there is no air flow.
 
 ## Full Example
 
-### Thing Configuration
+`freeair.things`
 
 ```java
-Thing freeair:device:livingroom "FreeAir Living Room" [serialNumber="12345", password="MyPassword", refreshInterval=300]
+Thing freeair:device:livingroom "FreeAir Living Room" [ serialNumber="12345", password="MyPassword" ]
 ```
 
-### Item Configuration
+`freeair.items`
 
 ```java
 // Temperature
@@ -251,9 +249,9 @@ Number:Power FreeAir_EnergySavings "Energy Savings [%.0f W]" {channel="freeair:d
 Number:Dimensionless FreeAir_HeatRecovery "Heat Recovery [%.0f %%]" {channel="freeair:device:livingroom:efficiency#heatRecovery"}
 ```
 
-### Sitemap Configuration
+`freeair.sitemap`
 
-```perl
+```java
 sitemap freeair label="FreeAir Ventilation" {
     Frame label="Temperature" {
         Text item=FreeAir_TempOutdoor
@@ -299,39 +297,63 @@ sitemap freeair label="FreeAir Ventilation" {
 }
 ```
 
-
 ## Troubleshooting
 
-### "Illegal key size" error
+Turn on more logging in the openHAB console:
 
-This error occurs when Java's cryptography policy restricts key sizes.
-FreeAir devices with firmware 2.14+ require AES-256 encryption.
+```text
+log:set DEBUG org.openhab.binding.freeair
+```
 
-**Solution:** Enable unlimited cryptography policy (see Prerequisites section above).
+| Problem | What to check |
+|---|---|
+| OFFLINE, "Login failed" | Check the serial number and the password. Can you log in at [freeair-connect.de](https://www.freeair-connect.de)? |
+| OFFLINE, "The device has not sent data to the cloud since …" | The cloud works, but the device has stopped sending. Is it switched on and connected to your Wi-Fi? |
+| OFFLINE, "Failed to parse device data" | In Docker, set `CRYPTO_POLICY=unlimited` (see [Requirements](#requirements)). The log has the details. |
+| OFFLINE, "Request … failed" | Can openHAB reach `https://www.freeair-connect.de`? |
+| A command has no effect yet | The device fetches it at its next contact with the cloud, see [How It Works](#how-it-works) |
+| `comfortLevel` can't be changed | Is the device in the mode `service`, `test` or `manufacturer`? The log has a warning then. |
 
-### Device goes OFFLINE with "Failed to parse device data"
+### Console test
 
-Check the openHAB logs for detailed error messages.
-Common causes:
+To check a device without openHAB, run this in the source folder. It logs in, fetches the current data once and prints all values. It doesn't send any commands.
 
-- Incorrect password
-- Network connectivity issues to freeair-connect.de
-- Encryption key size issue (see above)
+```bash
+mvn compile exec:java -Dexec.args="SERIAL PASSWORD"
+```
 
-### Device goes OFFLINE with "The device has not sent data to the cloud since ..."
+## Known Limitations
 
-The cloud is reachable, but the device has stopped sending data.
-Check that the device is switched on and connected to your WiFi.
+- The cloud interface is undocumented. It was changed in 2026 and may change again.
+- There is no local access, everything goes through the cloud.
+- A command that the device hasn't confirmed yet is forgotten when openHAB restarts. The device still receives it, but the items show the old value until then.
 
-### Device goes OFFLINE with "Login failed"
+## Building from Source
 
-Check the serial number and the password.
+You need JDK 21 and Maven 3.9 or later.
 
-### Device shows UNKNOWN status
+```bash
+./build.sh          # or: mvn clean package
+```
 
-The binding is attempting to connect.
-If it stays in UNKNOWN state, check:
+The JAR is written to `target/`.
 
-- Serial number is correct
-- Password is correct
-- Internet connectivity
+The JAR is built against openHAB 5.0 and also runs on newer versions up to 5.3. To check that the code still compiles and passes the tests against openHAB 5.3, run:
+
+```bash
+mvn -P openhab-5.3 clean verify
+```
+
+**Releasing:** push a tag such as `v1.2.0`. GitHub Actions then builds the JAR with that version and attaches it to a new release.
+
+The changes of each version are listed in the [changelog](CHANGELOG.md).
+
+## Contributing
+
+Bug reports and pull requests are welcome. Please include the firmware version of your device, and remove your serial number and password from logs first.
+
+## Credits and License
+
+- The knowledge of the cloud interface and the data format comes from the official FreeAir Connect web app. The MIT-licensed Home Assistant integration [ha_freeair_connect](https://github.com/mampfes/ha_freeair_connect) helped to find the position of the signal strength.
+- This binding is licensed under the [Eclipse Public License 2.0](LICENSE), like openHAB itself.
+- bluMartin, freeAir and the freeAir logo belong to bluMartin GmbH. They are used here only to name the supported product.

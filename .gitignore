@@ -1,23 +1,14 @@
 # Build output
-/target/
-/dist/
-/build/
-/reference/
-*.log
-nul
-.flattened-pom.xml
+target/
 
-# IDEs
+# Code of the FreeAir Connect web app, only for local reference
+/reference/
+
+# IDE files
 .idea/
-*.iml
-*.ipr
-*.iws
 .vscode/
 .claude/
+*.iml
 .classpath
 .project
 .settings/
-
-# OS cruft
-.DS_Store
-Thumbs.db

@@ -6,12 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 ## [Unreleased]
 
-## [1.1.1] - Unreleased
+## [1.2.0] - Unreleased
 
 ### Fixed
 
 - Use the new FreeAir Connect API. The old one has been switched off, so version 1.1.0 and older no longer receive any data.
 - Log in again if the session has expired when a command is sent
+- `comfortLevel` and `operationMode` no longer jump back to the old value after a command. They keep the new value until the device confirms it.
+- A command no longer reverts a previous command that the device has not received yet
+- A `comfortLevel` command no longer sends the service, test or manufacturer mode to the device. It is rejected while the device is in one of these modes.
+- The first command after a start no longer overwrites the other setting with a default value
+- One request serves all channels when openHAB starts, instead of one request per linked channel
+- Stop the connection attempts when the Thing is disabled or removed
 - `energySavings` and `heatRecovery` are now also calculated when it is warmer outside than inside. `energySavings` is then the cooling power kept in the building. Before, the binding reported 0 W and 100 %.
 - `energySavings` and `heatRecovery` are no longer rounded up by up to one unit, which could result in 101 % heat recovery
 - `rssi` is read from the correct position on devices with AES-256 firmware
@@ -19,6 +25,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 - `lastUpdated` is correct if openHAB does not run in the German time zone, e.g. in a container that uses UTC
 - Implausible data, e.g. after decryption with a wrong password, is rejected instead of being shown as random values
 - Unexpected errors no longer stop the polling, the Thing goes `OFFLINE` instead
+
+### Changed
+
+- The Thing shows a configuration error if the login is rejected, and only tries again every hour. The cloud may block the login after too many attempts.
+- If the cloud cannot be reached, the binding tries again after 30 seconds and then at increasing intervals up to `refreshInterval`
+- The JAR has the version of the binding instead of the openHAB version, and one JAR runs on openHAB 5.0 to 5.3. Delete the old JAR (`…-5.0.0.jar` or `…-5.1.0.jar`) when you update.
+- GitHub Actions builds and tests the JAR and attaches it to the release
+- Revised documentation
 
 ### Added
 

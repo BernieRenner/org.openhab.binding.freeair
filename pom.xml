@@ -1,187 +1,134 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <!--
+    Standalone build of the FreeAir binding.
+    It compiles against the released openHAB core 5.0.x BOMs and uses the same bnd defaults as the official
+    openhab-addons build (version-free imports of org.openhab.*). HTTP uses the JDK client (java.net.http) instead of
+    Jetty, so the same JAR runs on openHAB 5.0 to 5.2 (Jetty 9) and 5.3 (Jetty 12).
+    Check the build against openHAB 5.3: mvn -P openhab-5.3 clean verify
+    Install: copy target/org.openhab.binding.freeair-*.jar into $OPENHAB_ADDONS.
+  -->
 
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>org.openhab.addons.bundles</groupId>
   <artifactId>org.openhab.binding.freeair</artifactId>
-  <version>${revision}</version>
+  <version>1.2.0-SNAPSHOT</version>
   <packaging>jar</packaging>
+
   <name>openHAB Add-ons :: Bundles :: FreeAir Binding</name>
-  <description>openHAB binding for FreeAir ventilation systems</description>
+  <description>Monitoring and control of bluMartin freeAir ventilation units via the FreeAir Connect cloud</description>
 
   <licenses>
     <license>
       <name>Eclipse Public License 2.0</name>
       <url>https://www.eclipse.org/legal/epl-2.0/</url>
-      <distribution>repo</distribution>
     </license>
   </licenses>
 
   <properties>
-    <!-- Default build: openHAB 5.1.x -->
-    <revision>5.1.0</revision>
-    <oh.version>5.1.0</oh.version>
-
-    <!-- Java & build -->
-    <maven.compiler.release>21</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-
-    <!-- Plugin versions -->
-    <compiler.plugin.version>3.13.0</compiler.plugin.version>
-    <bnd.plugin.version>7.0.0</bnd.plugin.version>
-    <jar.plugin.version>3.4.2</jar.plugin.version>
-    <flatten.plugin.version>1.6.0</flatten.plugin.version>
-    <surefire.plugin.version>3.5.2</surefire.plugin.version>
+    <oh.java.version>21</oh.java.version>
+    <maven.compiler.release>${oh.java.version}</maven.compiler.release>
+    <ohc.version>5.0.0</ohc.version>
+    <bnd.version>7.3.0</bnd.version>
   </properties>
 
-  <!-- Build for openHAB 5.0.0: mvn -Poh50 clean package -->
-  <profiles>
-    <profile>
-      <id>oh50</id>
-      <properties>
-        <revision>5.0.0</revision>
-        <oh.version>5.0.0</oh.version>
-      </properties>
-    </profile>
-  </profiles>
-
-  <!-- openHAB artifacts live on JFrog; Central for misc deps -->
   <repositories>
     <repository>
-      <id>openhab-libs-release</id>
-      <url>https://openhab.jfrog.io/openhab/libs-release</url>
-    </repository>
-    <repository>
-      <id>openhab-libs-snapshot</id>
-      <url>https://openhab.jfrog.io/openhab/libs-snapshot</url>
-    </repository>
-    <repository>
-      <id>central</id>
-      <url>https://repo1.maven.org/maven2/</url>
+      <id>openhab-release</id>
+      <url>https://openhab.jfrog.io/artifactory/libs-release</url>
+      <snapshots>
+        <enabled>false</enabled>
+      </snapshots>
     </repository>
   </repositories>
 
-  <!-- Keep all openHAB API versions aligned -->
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>org.openhab.core.bom</groupId>
-        <artifactId>org.openhab.core.bom.openhab-core</artifactId>
-        <version>${oh.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
-
   <dependencies>
-    <!-- openHAB APIs (provided at runtime by openHAB) -->
     <dependency>
-      <groupId>org.openhab.core.bundles</groupId>
-      <artifactId>org.openhab.core.thing</artifactId>
-      <version>${oh.version}</version>
+      <groupId>org.openhab.core.bom</groupId>
+      <artifactId>org.openhab.core.bom.compile</artifactId>
+      <version>${ohc.version}</version>
+      <type>pom</type>
       <scope>provided</scope>
     </dependency>
     <dependency>
-      <groupId>org.openhab.core.bundles</groupId>
-      <artifactId>org.openhab.core.config.core</artifactId>
-      <version>${oh.version}</version>
+      <groupId>org.openhab.core.bom</groupId>
+      <artifactId>org.openhab.core.bom.openhab-core</artifactId>
+      <version>${ohc.version}</version>
+      <type>pom</type>
       <scope>provided</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>commons-net</groupId>
+          <artifactId>commons-net</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
-    <dependency>
-      <groupId>org.openhab.core.bundles</groupId>
-      <artifactId>org.openhab.core</artifactId>
-      <version>${oh.version}</version>
-      <scope>provided</scope>
-    </dependency>
-
-    <!-- javax.measure for units -->
-    <dependency>
-      <groupId>javax.measure</groupId>
-      <artifactId>unit-api</artifactId>
-      <version>2.2</version>
-      <scope>provided</scope>
-    </dependency>
-    <dependency>
-      <groupId>si.uom</groupId>
-      <artifactId>si-units</artifactId>
-      <version>2.1</version>
-      <scope>provided</scope>
-    </dependency>
-    <dependency>
-      <groupId>tech.units</groupId>
-      <artifactId>indriya</artifactId>
-      <version>2.2</version>
-      <scope>provided</scope>
-    </dependency>
-
-    <!-- Compile-only deps present in runtime -->
-    <dependency>
-      <groupId>org.eclipse.jdt</groupId>
-      <artifactId>org.eclipse.jdt.annotation</artifactId>
-      <version>2.2.700</version>
-      <scope>provided</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.osgi</groupId>
-      <artifactId>org.osgi.service.component.annotations</artifactId>
-      <version>1.5.1</version>
-      <scope>provided</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.slf4j</groupId>
-      <artifactId>slf4j-api</artifactId>
-      <version>2.0.13</version>
-      <scope>provided</scope>
-    </dependency>
-
-    <!-- Version of openHAB 5.0, so that the import range also matches newer openHAB versions -->
-    <dependency>
-      <groupId>com.google.code.gson</groupId>
-      <artifactId>gson</artifactId>
-      <version>2.11.0</version>
-      <scope>provided</scope>
-    </dependency>
-
-    <!-- Unit tests (JUnit, Mockito) -->
     <dependency>
       <groupId>org.openhab.core.bom</groupId>
       <artifactId>org.openhab.core.bom.test</artifactId>
-      <version>${oh.version}</version>
+      <version>${ohc.version}</version>
       <type>pom</type>
       <scope>test</scope>
     </dependency>
   </dependencies>
 
+  <profiles>
+    <profile>
+      <!-- compile and test against the openHAB 5.3 milestone (Jetty 12, Karaf 4.5); the release JAR is built against 5.0 -->
+      <id>openhab-5.3</id>
+      <properties>
+        <ohc.version>5.3.0.M7</ohc.version>
+      </properties>
+      <repositories>
+        <repository>
+          <id>openhab-milestone</id>
+          <url>https://openhab.jfrog.io/artifactory/libs-milestone</url>
+          <snapshots>
+            <enabled>false</enabled>
+          </snapshots>
+        </repository>
+      </repositories>
+    </profile>
+  </profiles>
+
   <build>
     <plugins>
-      <!-- Java 21 -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
-        <version>${compiler.plugin.version}</version>
+        <version>3.13.0</version>
         <configuration>
-          <release>${maven.compiler.release}</release>
-          <showWarnings>true</showWarnings>
-          <showDeprecation>true</showDeprecation>
+          <release>${oh.java.version}</release>
+          <compilerArgs>
+            <arg>-Xlint:unchecked</arg>
+          </compilerArgs>
         </configuration>
       </plugin>
-
-      <!-- Unit tests -->
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-surefire-plugin</artifactId>
-        <version>${surefire.plugin.version}</version>
-      </plugin>
-
-      <!-- Generate proper OSGi manifest + DS from annotations -->
       <plugin>
         <groupId>biz.aQute.bnd</groupId>
         <artifactId>bnd-maven-plugin</artifactId>
-        <version>${bnd.plugin.version}</version>
+        <version>${bnd.version}</version>
+        <configuration>
+          <bnd><![CDATA[Bundle-SymbolicName: ${project.artifactId}
+Automatic-Module-Name: ${def;bsn}
+Import-Package: \
+  org.eclipse.jdt.annotation.*;resolution:=optional,\
+  org.openhab.*;version=!,\
+  *
+-exportcontents: \
+  !*.internal.*,\
+  org.openhab.*
+-noimportjava: true
+-sources: false
+-contract: *
+-fixupmessages: \
+  'Unused Import-Package instructions';is:=ignore,\
+  'Unused Export-Package instructions';is:=ignore]]></bnd>
+        </configuration>
         <executions>
           <execution>
             <goals>
@@ -189,69 +136,32 @@
             </goals>
           </execution>
         </executions>
-        <configuration>
-          <bndfile>bnd.bnd</bndfile>
-        </configuration>
       </plugin>
-
-      <!-- Exec plugin to run console test -->
-      <plugin>
-        <groupId>org.codehaus.mojo</groupId>
-        <artifactId>exec-maven-plugin</artifactId>
-        <version>3.1.0</version>
-        <configuration>
-          <mainClass>org.openhab.binding.freeair.internal.FreeairConsoleTest</mainClass>
-          <classpathScope>compile</classpathScope>
-          <includePluginDependencies>true</includePluginDependencies>
-        </configuration>
-        <dependencies>
-          <dependency>
-            <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-simple</artifactId>
-            <version>2.0.13</version>
-          </dependency>
-        </dependencies>
-      </plugin>
-
-      <!-- Package JAR using the manifest produced by Bnd -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-jar-plugin</artifactId>
-        <version>${jar.plugin.version}</version>
+        <version>3.4.2</version>
         <configuration>
           <archive>
             <manifestFile>${project.build.outputDirectory}/META-INF/MANIFEST.MF</manifestFile>
           </archive>
         </configuration>
       </plugin>
-
-      <!-- Flatten pom to resolve ${revision} for install/deploy -->
       <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.5.2</version>
+      </plugin>
+      <plugin>
+        <!-- mvn compile exec:java -Dexec.args="SERIAL PASSWORD" -->
         <groupId>org.codehaus.mojo</groupId>
-        <artifactId>flatten-maven-plugin</artifactId>
-        <version>${flatten.plugin.version}</version>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.1.0</version>
         <configuration>
-          <updatePomFile>true</updatePomFile>
-          <flattenMode>resolveCiFriendliesOnly</flattenMode>
+          <mainClass>org.openhab.binding.freeair.internal.FreeairConsoleTest</mainClass>
+          <classpathScope>compile</classpathScope>
         </configuration>
-        <executions>
-          <execution>
-            <id>flatten</id>
-            <phase>process-resources</phase>
-            <goals>
-              <goal>flatten</goal>
-            </goals>
-          </execution>
-          <execution>
-            <id>flatten.clean</id>
-            <phase>clean</phase>
-            <goals>
-              <goal>clean</goal>
-            </goals>
-          </execution>
-        </executions>
       </plugin>
     </plugins>
   </build>
-
 </project>
