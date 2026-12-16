@@ -138,6 +138,14 @@
       <scope>provided</scope>
     </dependency>
 
+    <!-- Version of openHAB 5.0, so that the import range also matches newer openHAB versions -->
+    <dependency>
+      <groupId>com.google.code.gson</groupId>
+      <artifactId>gson</artifactId>
+      <version>2.11.0</version>
+      <scope>provided</scope>
+    </dependency>
+
     <!-- Unit tests (JUnit, Mockito) -->
     <dependency>
       <groupId>org.openhab.core.bom</groupId>

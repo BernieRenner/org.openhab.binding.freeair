@@ -68,6 +68,10 @@ Devices must be configured manually using the serial number and password from yo
 | serialNumber    | text    | Serial number of the FreeAir device          | N/A     | yes      |
 | password        | text    | Password for the FreeAir Connect account     | N/A     | yes      |
 | refreshInterval | integer | Interval to poll data from the cloud (sec)   | 600     | no       |
+| maxDataAge      | integer | Max. age of the device data (min), 0 = off   | 120     | no       |
+
+The cloud keeps sending the last known data if a device is switched off or has lost its connection.
+If the data is older than `maxDataAge`, the Thing goes OFFLINE. The channels still show the last known values.
 
 ## Channels
 
@@ -313,6 +317,15 @@ Common causes:
 - Incorrect password
 - Network connectivity issues to freeair-connect.de
 - Encryption key size issue (see above)
+
+### Device goes OFFLINE with "The device has not sent data to the cloud since ..."
+
+The cloud is reachable, but the device has stopped sending data.
+Check that the device is switched on and connected to your WiFi.
+
+### Device goes OFFLINE with "Login failed"
+
+Check the serial number and the password.
 
 ### Device shows UNKNOWN status
 

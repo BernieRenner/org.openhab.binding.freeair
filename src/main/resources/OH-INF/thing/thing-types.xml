@@ -43,6 +43,12 @@
 				<default>600</default>
 				<advanced>true</advanced>
 			</parameter>
+			<parameter name="maxDataAge" type="integer" unit="min" min="0">
+				<label>Maximum Data Age</label>
+				<description>The Thing goes offline if the device has not sent data to the cloud for this time in minutes. 0 disables the check.</description>
+				<default>120</default>
+				<advanced>true</advanced>
+			</parameter>
 		</config-description>
 	</thing-type>
 

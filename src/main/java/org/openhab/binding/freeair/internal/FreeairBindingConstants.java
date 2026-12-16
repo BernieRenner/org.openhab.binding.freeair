@@ -33,11 +33,11 @@ public class FreeairBindingConstants {
     public static final ThingTypeUID THING_TYPE_DEVICE = new ThingTypeUID(BINDING_ID, "device");
 
     // API Constants
-    public static final String BASE_URL = "https://www.freeair-connect.de/";
-    public static final String LOGIN_URL = BASE_URL + "index.php";
-    public static final String DATA_URL = BASE_URL + "getDataHexAjax.php";
-    public static final String ERROR_URL = BASE_URL + "getErrorTextLong.php";
-    public static final String CONTROL_URL = BASE_URL + "bf.php";
+    public static final String API_URL = "https://www.freeair-connect.de/api/";
+    public static final String LOGIN_PATH = "login.php";
+    public static final String VALUES_PATH = "values.php";
+    public static final String ERROR_PATH = "error.php";
+    public static final String CONTROL_PATH = "button.php";
 
     // The cloud reports timestamps in German local time without a zone
     public static final ZoneId CLOUD_TIME_ZONE = ZoneId.of("Europe/Berlin");

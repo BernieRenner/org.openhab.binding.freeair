@@ -12,11 +12,15 @@
  */
 package org.openhab.binding.freeair.internal;
 
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 import static org.openhab.binding.freeair.internal.FreeairBindingConstants.*;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
@@ -26,6 +30,8 @@ import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.StringType;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
+import org.openhab.core.thing.ThingStatus;
+import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.ThingUID;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
 import org.openhab.core.thing.binding.builder.ThingBuilder;
@@ -57,7 +63,7 @@ class FreeairHandlerTest {
         FreeairDeviceData data = new FreeairDeviceData();
         data.setFilterStatusSupply(3);
         data.setFilterStatusExtract(1);
-        handler.updateChannels(data);
+        handler.processData(data);
 
         verifyState(CHANNEL_FILTER_STATUS_SUPPLY, new DecimalType(3));
         verifyState(CHANNEL_FILTER_STATUS_SUPPLY_DESC, new StringType(FILTER_STATUS_DESCRIPTION_MAP.get(3)));
@@ -67,7 +73,7 @@ class FreeairHandlerTest {
 
     @Test
     void resetsFilterStatusThatCannotBeDetermined() {
-        handler.updateChannels(new FreeairDeviceData());
+        handler.processData(new FreeairDeviceData());
 
         verifyState(CHANNEL_FILTER_STATUS_SUPPLY, UnDefType.UNDEF);
         verifyState(CHANNEL_FILTER_STATUS_SUPPLY_DESC, UnDefType.UNDEF);
@@ -79,12 +85,48 @@ class FreeairHandlerTest {
     void interpretsCloudTimestampAsGermanTime() {
         FreeairDeviceData data = new FreeairDeviceData();
         data.setTimestamp("2026-01-07 20:37:26");
-        handler.updateChannels(data);
+        handler.processData(data);
         data.setTimestamp("2026-07-07 20:37:26");
-        handler.updateChannels(data);
+        handler.processData(data);
 
         verifyInstant("2026-01-07T19:37:26Z");
         verifyInstant("2026-07-07T18:37:26Z");
+    }
+
+    @Test
+    void isOnlineWithRecentData() {
+        processDataWithAge(Duration.ofMinutes(60));
+
+        verify(callback).statusUpdated(eq(thing), argThat(info -> info.getStatus() == ThingStatus.ONLINE));
+    }
+
+    @Test
+    void isOfflineWithOutdatedData() {
+        processDataWithAge(Duration.ofHours(4));
+
+        verify(callback).statusUpdated(eq(thing), argThat(info -> info.getStatus() == ThingStatus.OFFLINE
+                && info.getStatusDetail() == ThingStatusDetail.COMMUNICATION_ERROR));
+        verify(callback, never()).statusUpdated(any(), argThat(info -> info.getStatus() == ThingStatus.ONLINE));
+        // The last known values are still published
+        verifyState(CHANNEL_COMFORT_LEVEL, new DecimalType(4));
+    }
+
+    private void processDataWithAge(Duration age) {
+        FreeairDeviceData data = new FreeairDeviceData();
+        data.setComfortLevel(4);
+        data.setTimestamp(LocalDateTime.now(CLOUD_TIME_ZONE).minus(age)
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+        handler.processData(data);
+    }
+
+    @Test
+    void detectsOutdatedData() {
+        Instant now = Instant.parse("2026-01-07T20:00:00Z");
+
+        assertFalse(FreeairHandler.isOutdated(now.minusSeconds(7200), now, 120));
+        assertTrue(FreeairHandler.isOutdated(now.minusSeconds(7201), now, 120));
+        assertFalse(FreeairHandler.isOutdated(now.plusSeconds(60), now, 120));
+        assertFalse(FreeairHandler.isOutdated(now.minusSeconds(1000000), now, 0));
     }
 
     private void verifyInstant(String expected) {

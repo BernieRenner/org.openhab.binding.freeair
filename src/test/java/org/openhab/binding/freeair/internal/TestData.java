@@ -23,30 +23,30 @@ import javax.crypto.spec.SecretKeySpec;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 
 /**
- * Builds encrypted cloud responses with made-up device data.
+ * Builds encrypted device data with made-up values.
  *
  * @author Bernie Renner - Initial contribution
  */
 @NonNullByDefault
-class TestResponse {
+class TestData {
 
-    static final String AES_128_VERSION = "2x13";
-    static final String AES_256_VERSION = "2x22";
+    static final String AES_128_VERSION = "2x13x0";
+    static final String AES_256_VERSION = "2x22x0";
 
     private final byte[] data = new byte[48];
 
-    TestResponse() {
+    TestData() {
         temperatures(20, 0, 22);
         fanSpeed(5);
     }
 
     /** Sets a byte of the decrypted device data. */
-    TestResponse set(int position, int value) {
+    TestData set(int position, int value) {
         data[position] = (byte) value;
         return this;
     }
 
-    TestResponse temperatures(double supply, double outdoor, double extract) {
+    TestData temperatures(double supply, double outdoor, double extract) {
         temperature(2, 29, supply);
         temperature(3, 32, outdoor);
         temperature(5, 30, extract);
@@ -54,7 +54,7 @@ class TestResponse {
     }
 
     /** Sets the fan speed level, level 3 and above correspond to level * 10 m³/h. */
-    TestResponse fanSpeed(int level) {
+    TestData fanSpeed(int level) {
         return set(38, level);
     }
 
@@ -76,7 +76,6 @@ class TestResponse {
         Cipher cipher = Cipher.getInstance("AES/CBC/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key.getBytes(StandardCharsets.UTF_8), "AES"),
                 new IvParameterSpec(iv));
-        String encrypted = Base64.getEncoder().encodeToString(cipher.doFinal(data));
-        return String.join("timestamp", encrypted, "2026-01-07 20:37:26", version, "1x0", "");
+        return Base64.getEncoder().encodeToString(cipher.doFinal(data));
     }
 }

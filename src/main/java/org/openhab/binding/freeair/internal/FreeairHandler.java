@@ -14,6 +14,8 @@ package org.openhab.binding.freeair.internal;
 
 import static org.openhab.binding.freeair.internal.FreeairBindingConstants.*;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -181,9 +183,7 @@ public class FreeairHandler extends BaseThingHandler {
         try {
             FreeairDeviceData data = client.fetchData();
             if (data != null) {
-                updateChannels(data);
-                updateProperties(data);
-                updateStatus(ThingStatus.ONLINE);
+                processData(data);
                 return true;
             } else {
                 updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR,
@@ -202,7 +202,40 @@ public class FreeairHandler extends BaseThingHandler {
         }
     }
 
-    void updateChannels(FreeairDeviceData data) {
+    /**
+     * Publish the device data. The cloud keeps sending the last known data if the device is switched off or has no
+     * connection, so the Thing is only ONLINE if the data is recent.
+     */
+    void processData(FreeairDeviceData data) {
+        updateChannels(data);
+        updateProperties(data);
+
+        FreeairConfiguration localConfig = config;
+        int maxDataAge = (localConfig != null ? localConfig : new FreeairConfiguration()).maxDataAge;
+        ZonedDateTime lastUpdated = parseCloudTimestamp(data.getTimestamp());
+        if (lastUpdated != null && isOutdated(lastUpdated.toInstant(), Instant.now(), maxDataAge)) {
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR,
+                    "The device has not sent data to the cloud since " + data.getTimestamp());
+        } else {
+            updateStatus(ThingStatus.ONLINE);
+        }
+    }
+
+    static boolean isOutdated(Instant lastUpdated, Instant now, int maxDataAgeMinutes) {
+        return maxDataAgeMinutes > 0
+                && Duration.between(lastUpdated, now).compareTo(Duration.ofMinutes(maxDataAgeMinutes)) > 0;
+    }
+
+    private @Nullable ZonedDateTime parseCloudTimestamp(String timestamp) {
+        try {
+            return LocalDateTime.parse(timestamp, CLOUD_TIMESTAMP_FORMAT).atZone(CLOUD_TIME_ZONE);
+        } catch (DateTimeParseException e) {
+            logger.debug("Failed to parse cloud timestamp '{}': {}", timestamp, e.getMessage());
+            return null;
+        }
+    }
+
+    private void updateChannels(FreeairDeviceData data) {
         // Temperature channels
         updateState(CHANNEL_TEMP_OUTDOOR, new QuantityType<>(data.getTempOutdoor(), SIUnits.CELSIUS));
         updateState(CHANNEL_TEMP_SUPPLY, new QuantityType<>(data.getTempSupply(), SIUnits.CELSIUS));
@@ -267,15 +300,9 @@ public class FreeairHandler extends BaseThingHandler {
 
         // Timestamp channels
         // Last updated (from cloud) - parse the timestamp from device data
-        String cloudTimestamp = data.getTimestamp();
-        if (cloudTimestamp != null && !cloudTimestamp.isEmpty()) {
-            try {
-                LocalDateTime localDateTime = LocalDateTime.parse(cloudTimestamp, CLOUD_TIMESTAMP_FORMAT);
-                ZonedDateTime zonedDateTime = localDateTime.atZone(CLOUD_TIME_ZONE);
-                updateState(CHANNEL_LAST_UPDATED, new DateTimeType(zonedDateTime));
-            } catch (DateTimeParseException e) {
-                logger.debug("Failed to parse cloud timestamp '{}': {}", cloudTimestamp, e.getMessage());
-            }
+        ZonedDateTime lastUpdated = parseCloudTimestamp(data.getTimestamp());
+        if (lastUpdated != null) {
+            updateState(CHANNEL_LAST_UPDATED, new DateTimeType(lastUpdated));
         }
 
         // Last fetched (local time when we fetched)

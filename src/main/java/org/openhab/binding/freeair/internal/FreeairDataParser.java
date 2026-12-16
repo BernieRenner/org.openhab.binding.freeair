@@ -75,24 +75,20 @@ public class FreeairDataParser {
         this.password = password;
     }
 
-    public @Nullable FreeairDeviceData parse(String rawResponse) {
+    /**
+     * Decrypt and parse the device data.
+     *
+     * @param encryptedData encrypted data, Base64 encoded
+     * @param timestamp time of the data as sent by the cloud, e.g. "2026-01-07 20:37:26"
+     * @param version firmware version as sent by the cloud, e.g. "2x22x0"
+     * @param versionFa100 version of the FreeAir 100 main board in the same format
+     * @return the device data or null if it cannot be decrypted or is not plausible
+     */
+    public @Nullable FreeairDeviceData parse(String encryptedData, String timestamp, String version,
+            String versionFa100) {
         try {
-            // Split response: <encrypted_data>timestamp<YYYY-MM-DD HH:MM:SS>timestamp<version>timestamp<version_fa100>timestamp...
-            String[] parts = rawResponse.split("timestamp");
-            logger.debug("Split response into {} parts by 'timestamp'", parts.length);
-            if (parts.length < 4) {
-                logger.warn("Invalid response format: expected 4 parts separated by 'timestamp', got {}",
-                        parts.length);
-                return null;
-            }
-
-            String encryptedData = parts[0];
-            String timestamp = parts[1];
-            String version = parts[2];
-            String versionFa100 = parts[3];
-
-            logger.debug("Parsed: timestamp='{}', version='{}', versionFa100='{}'",
-                    timestamp, version, versionFa100.length() > 20 ? versionFa100.substring(0, 20) + "..." : versionFa100);
+            logger.debug("Parsing data: timestamp='{}', version='{}', versionFa100='{}'", timestamp, version,
+                    versionFa100);
 
             // Decrypt the data
             byte[] decrypted = decrypt(encryptedData, version);
@@ -330,7 +326,7 @@ public class FreeairDataParser {
     /**
      * Check if the firmware uses AES-256. Versions 2.x up to 2.13 as well as 2.20 and 2.21 use AES-128.
      *
-     * @param version firmware version as sent by the cloud, e.g. "2x22"
+     * @param version firmware version as sent by the cloud, e.g. "2x22x0"
      */
     private static boolean usesAes256(String version) {
         String[] versionNumbers = version.split("x");

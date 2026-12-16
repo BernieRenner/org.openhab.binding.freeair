@@ -13,7 +13,7 @@
 package org.openhab.binding.freeair.internal;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.openhab.binding.freeair.internal.TestResponse.*;
+import static org.openhab.binding.freeair.internal.TestData.*;
 
 import java.security.GeneralSecurityException;
 
@@ -34,15 +34,21 @@ class FreeairDataParserTest {
 
     private static final String PASSWORD = "secret";
 
-    private static @Nullable FreeairDeviceData parse(TestResponse response, String version)
+    private static @Nullable FreeairDeviceData parse(TestData testData, String version)
             throws GeneralSecurityException {
-        return new FreeairDataParser(PASSWORD).parse(response.encrypt(PASSWORD, version));
+        return parse(PASSWORD, testData, version);
+    }
+
+    private static @Nullable FreeairDeviceData parse(String password, TestData testData, String version)
+            throws GeneralSecurityException {
+        return new FreeairDataParser(password).parse(testData.encrypt(PASSWORD, version), "2026-01-07 20:37:26", version,
+                "2x14x0");
     }
 
     @ParameterizedTest
     @ValueSource(strings = { AES_128_VERSION, AES_256_VERSION })
     void decodesDeviceData(String version) throws GeneralSecurityException {
-        FreeairDeviceData data = parse(new TestResponse().temperatures(14.875, -4.125, 15.625).set(0, 79).set(1, 42),
+        FreeairDeviceData data = parse(new TestData().temperatures(14.875, -4.125, 15.625).set(0, 79).set(1, 42),
                 version);
 
         assertNotNull(data);
@@ -53,12 +59,14 @@ class FreeairDataParserTest {
         assertEquals(42, data.getHumidityExtract());
         assertEquals(50, data.getAirFlow());
         assertEquals("2026-01-07 20:37:26", data.getTimestamp());
+        assertEquals(version.replace('x', '.'), data.getVersion());
+        assertEquals("2.14.0", data.getVersionFa100());
     }
 
     @ParameterizedTest
     @CsvSource({ AES_256_VERSION + ", -61", AES_128_VERSION + ", -70" })
     void readsRssiDependingOnFirmware(String version, int expected) throws GeneralSecurityException {
-        FreeairDeviceData data = parse(new TestResponse().set(43, -61).set(47, -70), version);
+        FreeairDeviceData data = parse(new TestData().set(43, -61).set(47, -70), version);
 
         assertNotNull(data);
         assertEquals(expected, data.getRssi());
@@ -67,24 +75,22 @@ class FreeairDataParserTest {
     @ParameterizedTest
     @ValueSource(strings = { AES_128_VERSION, AES_256_VERSION })
     void rejectsDataDecryptedWithWrongPassword(String version) throws GeneralSecurityException {
-        String response = new TestResponse().encrypt(PASSWORD, version);
-
-        assertNull(new FreeairDataParser("wrong").parse(response));
+        assertNull(parse("wrong", new TestData(), version));
     }
 
     @Test
     void rejectsImplausibleValues() throws GeneralSecurityException {
-        assertNotNull(parse(new TestResponse().temperatures(100, -50, 22).set(0, 100).set(1, 0), AES_256_VERSION));
+        assertNotNull(parse(new TestData().temperatures(100, -50, 22).set(0, 100).set(1, 0), AES_256_VERSION));
 
-        assertNull(parse(new TestResponse().temperatures(100.125, 0, 22), AES_256_VERSION));
-        assertNull(parse(new TestResponse().temperatures(20, -50.125, 22), AES_256_VERSION));
-        assertNull(parse(new TestResponse().set(0, 101), AES_256_VERSION));
-        assertNull(parse(new TestResponse().set(1, 101), AES_256_VERSION));
+        assertNull(parse(new TestData().temperatures(100.125, 0, 22), AES_256_VERSION));
+        assertNull(parse(new TestData().temperatures(20, -50.125, 22), AES_256_VERSION));
+        assertNull(parse(new TestData().set(0, 101), AES_256_VERSION));
+        assertNull(parse(new TestData().set(1, 101), AES_256_VERSION));
     }
 
     @Test
     void filterStatusIsUnknownWhileFanIsOff() throws GeneralSecurityException {
-        FreeairDeviceData data = parse(new TestResponse().fanSpeed(0), AES_256_VERSION);
+        FreeairDeviceData data = parse(new TestData().fanSpeed(0), AES_256_VERSION);
 
         assertNotNull(data);
         assertNull(data.getFilterStatusSupply());

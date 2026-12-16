@@ -36,4 +36,9 @@ public class FreeairConfiguration {
      * Polling interval in seconds (default: 600 = 10 minutes).
      */
     public int refreshInterval = 600;
+
+    /**
+     * Age in minutes from which the device data is considered outdated, 0 disables the check (default: 120).
+     */
+    public int maxDataAge = 120;
 }
