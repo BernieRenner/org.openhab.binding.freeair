@@ -27,6 +27,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.openhab.core.library.CoreItemFactory;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.OnOffType;
@@ -35,6 +36,7 @@ import org.openhab.core.library.types.StringType;
 import org.openhab.core.library.unit.MetricPrefix;
 import org.openhab.core.library.unit.SIUnits;
 import org.openhab.core.library.unit.Units;
+import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
@@ -539,15 +541,22 @@ public class FreeairHandler extends BaseThingHandler {
         // Last updated (from cloud) - parse the timestamp from device data
         ZonedDateTime lastUpdated = parseCloudTimestamp(data.getTimestamp());
         if (lastUpdated != null) {
-            updateState(CHANNEL_LAST_UPDATED, new DateTimeType(lastUpdated));
+            updateTimestamp(CHANNEL_LAST_UPDATED, CHANNEL_LEGACY_LAST_UPDATED, new DateTimeType(lastUpdated));
         }
 
         // Last fetched (local time when we fetched)
-        updateState(CHANNEL_LAST_FETCHED, new DateTimeType(ZonedDateTime.now()));
+        updateTimestamp(CHANNEL_LAST_FETCHED, CHANNEL_LEGACY_LAST_FETCHED, new DateTimeType(ZonedDateTime.now()));
 
         // Efficiency channels
         updateState(CHANNEL_ENERGY_SAVINGS, new QuantityType<>(data.getEnergySavings(), Units.WATT));
         updateState(CHANNEL_HEAT_RECOVERY, new QuantityType<>(data.getHeatRecovery(), Units.PERCENT));
+    }
+
+    private void updateTimestamp(String channelId, String legacyChannelId, DateTimeType timestamp) {
+        updateState(channelId, timestamp);
+        if (getThing().getChannel(legacyChannelId) != null) {
+            updateState(legacyChannelId, timestamp);
+        }
     }
 
     /**
@@ -559,10 +568,18 @@ public class FreeairHandler extends BaseThingHandler {
             updateState(statusChannel, UnDefType.UNDEF);
             updateState(descriptionChannel, UnDefType.UNDEF);
         } else {
-            updateState(statusChannel, new DecimalType(status));
+            updateState(statusChannel, isStringChannel(statusChannel)
+                    ? new StringType(LEGACY_FILTER_STATUS_MAP.getOrDefault(status, "unknown"))
+                    : new DecimalType(status));
             updateState(descriptionChannel,
                     new StringType(FILTER_STATUS_DESCRIPTION_MAP.getOrDefault(status, "Unknown")));
         }
+    }
+
+    /** Things that were created with the unreleased version 5.1.1 have the filter status as a text. */
+    private boolean isStringChannel(String channelId) {
+        Channel channel = getThing().getChannel(channelId);
+        return channel != null && CoreItemFactory.STRING.equals(channel.getAcceptedItemType());
     }
 
     private void updateProperties(FreeairDeviceData data) {

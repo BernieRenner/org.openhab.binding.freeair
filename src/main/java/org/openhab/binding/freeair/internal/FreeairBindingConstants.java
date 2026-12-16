@@ -108,6 +108,11 @@ public class FreeairBindingConstants {
     public static final String CHANNEL_LAST_UPDATED = GROUP_DIAGNOSTICS + "#lastUpdated";
     public static final String CHANNEL_LAST_FETCHED = GROUP_DIAGNOSTICS + "#lastFetched";
 
+    // Channel IDs of the unreleased version 5.1.1. They are no longer part of the Thing type, but Things that were
+    // created with that version still have them.
+    public static final String CHANNEL_LEGACY_LAST_UPDATED = GROUP_DIAGNOSTICS + "#cloudTimestamp";
+    public static final String CHANNEL_LEGACY_LAST_FETCHED = GROUP_DIAGNOSTICS + "#lastUpdate";
+
     // Channel IDs - Efficiency (with group prefix)
     public static final String CHANNEL_ENERGY_SAVINGS = GROUP_EFFICIENCY + "#energySavings";
     public static final String CHANNEL_HEAT_RECOVERY = GROUP_EFFICIENCY + "#heatRecovery";
@@ -152,5 +157,13 @@ public class FreeairBindingConstants {
             2, "Filter is lightly used (~40-70% of range)",
             3, "Filter is moderately dirty (~70-95% of range)",
             4, "Filter needs replacement (>95% of range)"
+    );
+
+    // Filter status texts of the unreleased version 5.1.1, see CHANNEL_LEGACY_LAST_UPDATED
+    public static final Map<Integer, String> LEGACY_FILTER_STATUS_MAP = Map.of(
+            1, "low",
+            2, "medium",
+            3, "high",
+            4, "full"
     );
 }

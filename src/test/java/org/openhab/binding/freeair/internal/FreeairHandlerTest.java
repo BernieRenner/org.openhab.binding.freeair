@@ -25,15 +25,18 @@ import java.time.format.DateTimeFormatter;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatcher;
+import org.openhab.core.library.CoreItemFactory;
 import org.openhab.core.library.types.DateTimeType;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.StringType;
+import org.openhab.core.thing.Channel;
 import org.openhab.core.thing.ChannelUID;
 import org.openhab.core.thing.Thing;
 import org.openhab.core.thing.ThingStatus;
 import org.openhab.core.thing.ThingStatusDetail;
 import org.openhab.core.thing.ThingUID;
 import org.openhab.core.thing.binding.ThingHandlerCallback;
+import org.openhab.core.thing.binding.builder.ChannelBuilder;
 import org.openhab.core.thing.binding.builder.ThingBuilder;
 import org.openhab.core.types.State;
 import org.openhab.core.types.UnDefType;
@@ -79,6 +82,43 @@ class FreeairHandlerTest {
         verifyState(CHANNEL_FILTER_STATUS_SUPPLY_DESC, UnDefType.UNDEF);
         verifyState(CHANNEL_FILTER_STATUS_EXTRACT, UnDefType.UNDEF);
         verifyState(CHANNEL_FILTER_STATUS_EXTRACT_DESC, UnDefType.UNDEF);
+    }
+
+    @Test
+    void servesChannelsOfVersion511() {
+        ThingUID uid = new ThingUID(THING_TYPE_DEVICE, "legacy");
+        Thing legacyThing = ThingBuilder.create(THING_TYPE_DEVICE, uid)
+                .withChannels(channel(uid, CHANNEL_LEGACY_LAST_UPDATED, CoreItemFactory.DATETIME),
+                        channel(uid, CHANNEL_LEGACY_LAST_FETCHED, CoreItemFactory.DATETIME),
+                        channel(uid, CHANNEL_FILTER_STATUS_SUPPLY, CoreItemFactory.STRING),
+                        channel(uid, CHANNEL_FILTER_STATUS_EXTRACT, CoreItemFactory.STRING))
+                .build();
+        FreeairHandler legacyHandler = new FreeairHandler(legacyThing);
+        legacyHandler.setCallback(callback);
+
+        FreeairDeviceData data = new FreeairDeviceData();
+        data.setTimestamp("2026-01-07 20:37:26");
+        data.setFilterStatusSupply(3);
+        legacyHandler.processData(data);
+
+        verifyInstant(new ChannelUID(uid, CHANNEL_LEGACY_LAST_UPDATED), "2026-01-07T19:37:26Z");
+        verify(callback).stateUpdated(eq(new ChannelUID(uid, CHANNEL_LEGACY_LAST_FETCHED)), isA(DateTimeType.class));
+        verify(callback).stateUpdated(new ChannelUID(uid, CHANNEL_FILTER_STATUS_SUPPLY), new StringType("high"));
+        verify(callback).stateUpdated(new ChannelUID(uid, CHANNEL_FILTER_STATUS_EXTRACT), UnDefType.UNDEF);
+    }
+
+    private static Channel channel(ThingUID uid, String id, String itemType) {
+        return ChannelBuilder.create(new ChannelUID(uid, id), itemType).build();
+    }
+
+    @Test
+    void doesNotPublishChannelsOfVersion511ForOtherThings() {
+        FreeairDeviceData data = new FreeairDeviceData();
+        data.setTimestamp("2026-01-07 20:37:26");
+        handler.processData(data);
+
+        verify(callback, never()).stateUpdated(eq(new ChannelUID(thing.getUID(), CHANNEL_LEGACY_LAST_UPDATED)), any());
+        verify(callback, never()).stateUpdated(eq(new ChannelUID(thing.getUID(), CHANNEL_LEGACY_LAST_FETCHED)), any());
     }
 
     @Test
@@ -130,8 +170,12 @@ class FreeairHandlerTest {
     }
 
     private void verifyInstant(String expected) {
+        verifyInstant(new ChannelUID(thing.getUID(), CHANNEL_LAST_UPDATED), expected);
+    }
+
+    private void verifyInstant(ChannelUID channel, String expected) {
         ArgumentMatcher<State> matcher = state -> state instanceof DateTimeType dateTime
                 && dateTime.getInstant().equals(Instant.parse(expected));
-        verify(callback).stateUpdated(eq(new ChannelUID(thing.getUID(), CHANNEL_LAST_UPDATED)), argThat(matcher));
+        verify(callback).stateUpdated(eq(channel), argThat(matcher));
     }
 }

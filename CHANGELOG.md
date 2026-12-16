@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 ### Added
 
 - The Thing goes `OFFLINE` if the device has not sent data to the cloud for 2 hours. The time can be changed with the new parameter `maxDataAge`.
+- Things that were created with the unreleased version 5.1.1 keep working without changes. Their channels `cloudTimestamp` and `lastUpdate` and the filter status as a text are still updated.
 - Unit tests
 
 ## [1.1.0] - 2026-01-07

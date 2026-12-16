@@ -461,4 +461,13 @@
 		<state readOnly="true"/>
 	</channel-type>
 
+	<!-- Only used by Things that were created with the unreleased version 5.1.1 (channels cloudTimestamp and lastUpdate).
+		Without it, openHAB waits 2 minutes for this type before it starts these Things. -->
+	<channel-type id="timestamp">
+		<item-type>DateTime</item-type>
+		<label>Timestamp</label>
+		<category>Time</category>
+		<state readOnly="true"/>
+	</channel-type>
+
 </thing:thing-descriptions>
