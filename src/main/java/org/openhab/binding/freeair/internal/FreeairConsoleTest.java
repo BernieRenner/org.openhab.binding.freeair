@@ -15,9 +15,7 @@ package org.openhab.binding.freeair.internal;
 /**
  * Console test application for FreeAir Connect API.
  *
- * Run with: mvn exec:java -Dexec.mainClass="org.openhab.binding.freeair.internal.FreeairConsoleTest"
- * -Dexec.args="SERIAL PASSWORD"
- * Or compile and run directly.
+ * Run with: mvn compile exec:java -Dexec.args="SERIAL PASSWORD"
  *
  * @author Bernie Renner - Initial contribution
  */

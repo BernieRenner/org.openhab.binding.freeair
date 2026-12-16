@@ -131,7 +131,7 @@ class FreeairApiClientTest {
         validSession = 2;
         fetchData();
         validSession = 3;
-        client.setComfortLevel(2);
+        client.sendControlCommand(2, 1);
 
         String control = "POST /api/button.php serialnumber=12345&CL=2&OM=1";
         assertEquals(List.of(LOGIN, VALUES, VALUES, LOGIN, VALUES, control, LOGIN, control), requests);
@@ -148,11 +148,12 @@ class FreeairApiClientTest {
     @Test
     void reportsRejectedLogin() {
         loginResponse = "{\"showLogout\":false,\"serverMessage\":\"Wrong password\"}";
+        assertThrows(FreeairLoginException.class, client::fetchData);
         assertEquals("Login failed: Wrong password", fetchFailure());
 
         loginResponse = "{}";
         assertEquals("Login failed: please check serial number and password", fetchFailure());
-        assertEquals(List.of(LOGIN, LOGIN), requests);
+        assertEquals(List.of(LOGIN, LOGIN, LOGIN), requests);
     }
 
     @Test
@@ -170,15 +171,20 @@ class FreeairApiClientTest {
     }
 
     @Test
-    void sendsBothControlValues() throws FreeairCommunicationException, GeneralSecurityException {
-        // comfort level 4 and operation mode sleep
-        valuesResponse = values(new TestData().set(29, 3 << 4).set(30, 2 << 4).temperatures(20, 0, 22));
-        fetchData();
-        client.setComfortLevel(5);
-        client.setOperationMode(3);
+    void sendsBothControlValues() throws FreeairCommunicationException {
+        client.sendControlCommand(5, 2);
 
-        assertEquals(List.of("POST /api/button.php serialnumber=12345&CL=5&OM=2",
-                "POST /api/button.php serialnumber=12345&CL=4&OM=3"), requests.subList(2, 4));
+        assertEquals(List.of(LOGIN, "POST /api/button.php serialnumber=12345&CL=5&OM=2"), requests);
+    }
+
+    @Test
+    void rejectsInvalidControlValues() {
+        assertThrows(IllegalArgumentException.class, () -> client.sendControlCommand(0, 1));
+        assertThrows(IllegalArgumentException.class, () -> client.sendControlCommand(6, 1));
+        assertThrows(IllegalArgumentException.class, () -> client.sendControlCommand(3, 0));
+        // service mode
+        assertThrows(IllegalArgumentException.class, () -> client.sendControlCommand(3, 5));
+        assertEquals(List.of(), requests);
     }
 
     @Test

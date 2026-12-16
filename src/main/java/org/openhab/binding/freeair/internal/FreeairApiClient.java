@@ -39,6 +39,7 @@ import com.google.gson.annotations.SerializedName;
 
 /**
  * The {@link FreeairApiClient} handles communication with the FreeAir Connect cloud API.
+ * It can be used by several threads, requests are sent one after the other.
  *
  * @author Bernie Renner - Initial contribution
  */
@@ -56,8 +57,7 @@ public class FreeairApiClient {
     private final HttpClient httpClient;
     private final FreeairDataParser dataParser;
 
-    private @Nullable FreeairDeviceData lastData;
-    private boolean loggedIn = false;
+    private volatile boolean loggedIn = false;
 
     public FreeairApiClient(String serialNumber, String password) {
         this(serialNumber, password, API_URL);
@@ -93,7 +93,7 @@ public class FreeairApiClient {
         LoginResponse login = parseJson(response.body(), LoginResponse.class);
         if (!login.showLogout) {
             String message = login.serverMessage;
-            throw new FreeairCommunicationException("Login failed: "
+            throw new FreeairLoginException("Login failed: "
                     + (message == null || message.isBlank() ? "please check serial number and password" : message));
         }
 
@@ -124,8 +124,6 @@ public class FreeairApiClient {
 
         FreeairDeviceData data = dataParser.parse(log, timestamp, version, versionFa100 == null ? "" : versionFa100);
         if (data != null) {
-            lastData = data;
-
             // Fetch error text if there's an error
             int errorState = data.getErrorState();
             if (errorState != 0 && errorState != 22) {
@@ -155,51 +153,23 @@ public class FreeairApiClient {
     }
 
     /**
-     * Set the comfort level (1-5).
+     * Send a control command. The cloud only accepts both settings together.
+     *
+     * @param comfortLevel 1-5
+     * @param operationMode 1=comfort, 2=sleep, 3=turbo, 4=turbo_cool
      */
-    public void setComfortLevel(int comfortLevel) throws FreeairCommunicationException {
+    public void sendControlCommand(int comfortLevel, int operationMode) throws FreeairCommunicationException {
         if (comfortLevel < 1 || comfortLevel > 5) {
             throw new IllegalArgumentException("Comfort level must be between 1 and 5");
         }
-
-        FreeairDeviceData data = lastData;
-        int operationMode = (data != null) ? data.getOperationMode() : 1;
-        if (operationMode == 0) {
-            operationMode = 1;
-        }
-
-        sendControlCommand(comfortLevel, operationMode);
-    }
-
-    /**
-     * Set the operation mode (1=comfort, 2=sleep, 3=turbo, 4=turbo_cool).
-     */
-    public void setOperationMode(int operationMode) throws FreeairCommunicationException {
         if (operationMode < 1 || operationMode > 4) {
             throw new IllegalArgumentException("Operation mode must be between 1 and 4");
         }
 
-        FreeairDeviceData data = lastData;
-        int comfortLevel = (data != null) ? data.getComfortLevel() : 3;
-
-        sendControlCommand(comfortLevel, operationMode);
-    }
-
-    /**
-     * Send a control command to set comfort level and operation mode.
-     */
-    private void sendControlCommand(int comfortLevel, int operationMode) throws FreeairCommunicationException {
         sendAuthenticated(post(CONTROL_PATH,
                 "serialnumber=" + encode(serialNumber) + "&CL=" + comfortLevel + "&OM=" + operationMode));
         logger.debug("Successfully sent control command: comfortLevel={}, operationMode={}", comfortLevel,
                 operationMode);
-    }
-
-    /**
-     * Get the last fetched data (may be null if never fetched or fetch failed).
-     */
-    public @Nullable FreeairDeviceData getLastData() {
-        return lastData;
     }
 
     private HttpRequest get(String path) {
@@ -220,7 +190,7 @@ public class FreeairApiClient {
      * Send a request that needs a session and return the response body.
      * This performs a login if there is no session yet or if it has expired.
      */
-    private String sendAuthenticated(HttpRequest request) throws FreeairCommunicationException {
+    private synchronized String sendAuthenticated(HttpRequest request) throws FreeairCommunicationException {
         boolean newSession = !loggedIn;
         if (newSession) {
             login();
